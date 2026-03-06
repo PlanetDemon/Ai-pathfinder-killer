@@ -1,0 +1,87 @@
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+
+local npc = script.Parent
+local humanoid = npc:WaitForChild("Humanoid")
+local root = npc:WaitForChild("HumanoidRootPart")
+
+local detectionDistance = 80
+local attackDistance = 4
+local damage = 10
+local attackCooldown = 1
+
+local debounce = false
+
+-- Find nearest player
+function getNearestPlayer()
+	local nearest = nil
+	local shortest = detectionDistance
+
+	for _, player in pairs(Players:GetPlayers()) do
+		local char = player.Character
+		if char and char:FindFirstChild("HumanoidRootPart") then
+			local dist = (root.Position - char.HumanoidRootPart.Position).Magnitude
+
+			if dist < shortest then
+				shortest = dist
+				nearest = player
+			end
+		end
+	end
+
+	return nearest
+end
+
+-- Create path to player
+function followTarget(target)
+	local path = PathfindingService:CreatePath({
+		AgentRadius = 2,
+		AgentHeight = 5,
+		AgentCanJump = true,
+		AgentJumpHeight = 7,
+		AgentMaxSlope = 45
+	})
+
+	path:ComputeAsync(root.Position, target.Position)
+
+	if path.Status == Enum.PathStatus.Success then
+		local waypoints = path:GetWaypoints()
+
+		for _, waypoint in ipairs(waypoints) do
+			humanoid:MoveTo(waypoint.Position)
+
+			if waypoint.Action == Enum.PathWaypointAction.Jump then
+				humanoid.Jump = true
+			end
+
+			humanoid.MoveToFinished:Wait()
+		end
+	end
+end
+
+while true do
+	task.wait(0.3)
+
+	local player = getNearestPlayer()
+
+	if player and player.Character then
+		local targetRoot = player.Character:FindFirstChild("HumanoidRootPart")
+		local targetHumanoid = player.Character:FindFirstChild("Humanoid")
+
+		if targetRoot and targetHumanoid then
+			local distance = (root.Position - targetRoot.Position).Magnitude
+
+			if distance <= detectionDistance then
+				followTarget(targetRoot)
+
+				if distance <= attackDistance and not debounce then
+					debounce = true
+					targetHumanoid:TakeDamage(damage)
+
+					task.wait(attackCooldown)
+					debounce = false
+				end
+			end
+		end
+	end
+end
